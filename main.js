@@ -201,10 +201,10 @@
   setInterval(refreshMembers, 300_000);
 
   /* ---------- contact form (modal) ----------
-     FORM_ENDPOINT: the URL that receives the form as multipart/form-data
-     (e.g. a Formspree form, a Netlify/Cloudflare function, ...).
-     While it is empty the form runs in preview mode and sends nothing. */
-  const FORM_ENDPOINT = "";
+     FORM_ENDPOINT receives the form as multipart/form-data: our Cloudflare Worker
+     (worker/ in this repo) stores it for the team dashboard.
+     If it is empty the form runs in preview mode and sends nothing. */
+  const FORM_ENDPOINT = "https://dashboard.kairosstudioss.com/api/submit";
   const MAX_FILES = 5;
   const MAX_MB = 10;
 
@@ -349,8 +349,10 @@
       const res = await fetch(FORM_ENDPOINT, { method: "POST", body: data, headers: { Accept: "application/json" } });
       if (!res.ok) throw new Error(String(res.status));
       showSuccess(false);
-    } catch (_) {
-      showError("Something went wrong. Please try again in a moment.");
+    } catch (err) {
+      showError(err.message === "429"
+        ? "You've already sent a few requests. Please try again in an hour."
+        : "Something went wrong. Please try again in a moment.");
       submitBtn.disabled = false;
       submitBtn.textContent = "Send request";
     }

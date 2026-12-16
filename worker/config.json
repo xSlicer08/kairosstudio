@@ -1,0 +1,10 @@
+{
+  "account_id": "1fbc8b950c9ae96b0ba3e6f90cacf4f5",
+  "zone_id": "aadeee4bb349f8ea84830dab8a05c9bd",
+  "script": "kairos-dashboard",
+  "hostname": "dashboard.kairosstudioss.com",
+  "d1_name": "kairos-dashboard",
+  "kv_name": "kairos-screenshots",
+  "d1_id": "f6747bc1-52cc-45bb-823a-c02d97c84b23",
+  "kv_id": "6584d9ba385e400f968090dbf1bd3f19"
+}
