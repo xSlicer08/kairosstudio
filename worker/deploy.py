@@ -5,6 +5,7 @@
   python3 worker/deploy.py                  upload the current code
   python3 worker/deploy.py adduser <username> "<Display Name>"
   python3 worker/deploy.py discord          store the Discord webhook from ~/.config/kairos/discord-webhook
+  python3 worker/deploy.py telegram         store the Telegram bot token + every chat that messaged the bot
 
 The API token is read from ~/.config/kairos/cloudflare-token and never printed.
 Resource ids (not secret) live in worker/config.json.
@@ -176,6 +177,33 @@ def discord():
     put_secret(cfg, "DISCORD_WEBHOOK", url)
 
 
+def telegram():
+    """Store the bot token and every chat that has written to the bot (from getUpdates)."""
+    cfg = load_config()
+    with open(os.path.join(SECRETS_DIR, "telegram-token")) as f:
+        bot = f.read().strip()
+    with urllib.request.urlopen(f"https://api.telegram.org/bot{bot}/getUpdates", timeout=20) as res:
+        updates = json.loads(res.read()).get("result", [])
+    chats = []
+    for u in updates:
+        for k in ("message", "my_chat_member"):
+            c = (u.get(k) or {}).get("chat")
+            if c and c["id"] not in chats:
+                chats.append(c["id"])
+    path = os.path.join(SECRETS_DIR, "telegram-chats.json")
+    if os.path.exists(path):  # keep chats found earlier (getUpdates only remembers ~24h)
+        with open(path) as f:
+            chats = list(dict.fromkeys(json.load(f) + chats))
+    if not chats:
+        raise SystemExit("No chat found: send the bot a message (or /start in your group) first.")
+    with open(path, "w") as f:
+        json.dump(chats, f)
+    os.chmod(path, 0o600)
+    put_secret(cfg, "TELEGRAM_BOT_TOKEN", bot)
+    put_secret(cfg, "TELEGRAM_CHAT_IDS", ",".join(str(c) for c in chats))
+    print(f"telegram notifications go to {len(chats)} chat(s)")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "deploy"
     if cmd == "setup":
@@ -184,6 +212,8 @@ if __name__ == "__main__":
         adduser(sys.argv[2], sys.argv[3])
     elif cmd == "discord":
         discord()
+    elif cmd == "telegram":
+        telegram()
     elif cmd == "deploy":
         upload(load_config())
     else:

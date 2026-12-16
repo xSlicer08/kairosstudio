@@ -7,7 +7,7 @@
    - everything else    the dashboard app itself (HTML/CSS/JS from assets.js)
 
    Bindings: DB (D1), SHOTS (KV, screenshot files),
-   secrets: SESSION_SECRET, DISCORD_WEBHOOK (optional).
+   secrets: SESSION_SECRET, DISCORD_WEBHOOK / TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_IDS (optional).
    ========================================================= */
 import { INDEX_HTML, APP_JS, APP_CSS } from "./assets.js";
 
@@ -198,9 +198,9 @@ async function handleSubmit(request, env, ctx) {
       discord, role, JSON.stringify(goals), goalOther || null, message || null, JSON.stringify(shots), ip)
     .run();
 
-  if (env.DISCORD_WEBHOOK) {
-    ctx.waitUntil(notifyDiscord(env, { id, gameLink, game, discord, role, goals, goalOther, message, shots: shots.length }).catch(() => {}));
-  }
+  const note = { id, gameLink, game, discord, role, goals, goalOther, message, shots: shots.length };
+  if (env.DISCORD_WEBHOOK) ctx.waitUntil(notifyDiscord(env, note).catch(() => {}));
+  if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_IDS) ctx.waitUntil(notifyTelegram(env, note).catch((e) => console.error("telegram", e)));
   return json({ ok: true }, 200, cors);
 }
 
@@ -271,6 +271,42 @@ async function notifyDiscord(env, r) {
       }],
     }),
   });
+}
+
+// Telegram: game icon as photo, details as caption, buttons to the dashboard and the game
+async function notifyTelegram(env, r) {
+  const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const goals = r.goals.map((g) => (g === "Other" && r.goalOther ? `Other (${r.goalOther})` : g)).join(", ");
+  const lines = [
+    `🟡 <b>Neue Anfrage: ${esc(r.game.name || "Roblox-Spiel")}</b>`,
+    "",
+    `<b>Discord:</b> <code>${esc(r.discord)}</code> · ${esc(r.role)}`,
+    `<b>Will:</b> ${esc(goals)}`,
+  ];
+  if (r.message) lines.push("", `<i>„${esc(r.message.length > 400 ? r.message.slice(0, 400) + "…" : r.message)}“</i>`);
+  if (r.shots) lines.push("", `📎 ${r.shots} Screenshot${r.shots > 1 ? "s" : ""}`);
+  const text = lines.join("\n");
+  const reply_markup = {
+    inline_keyboard: [[
+      { text: "Im Dashboard öffnen", url: `https://dashboard.kairosstudioss.com/#r=${r.id}` },
+      { text: "Spiel öffnen", url: r.gameLink },
+    ]],
+  };
+  let photo = null;
+  if (r.game.universeId) {
+    const t = await fetchJson(`https://thumbnails.roblox.com/v1/games/icons?universeIds=${r.game.universeId}&size=512x512&format=Png&isCircular=false`).catch(() => null);
+    photo = (t && t.data && t.data[0] && t.data[0].imageUrl) || null;
+  }
+  const base = `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}`;
+  const send = (method, body) => fetch(`${base}/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  for (const chat_id of env.TELEGRAM_CHAT_IDS.split(",").map((x) => x.trim()).filter(Boolean)) {
+    const asText = { chat_id, text, parse_mode: "HTML", reply_markup, link_preview_options: { is_disabled: true } };
+    if (photo && text.length <= 1000) {
+      const res = await send("sendPhoto", { chat_id, photo, caption: text, parse_mode: "HTML", reply_markup });
+      if (res.ok) continue;
+    }
+    await send("sendMessage", asText);
+  }
 }
 
 /* ---------- team API ---------- */
