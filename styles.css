@@ -370,9 +370,6 @@ a { color: inherit; text-decoration: none; }
 .private-link { margin-top: .25rem; color: var(--gold); font-weight: 600; font-size: .95rem; }
 .private-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-/* featured game: same size as the others, just a gold edge and tag */
-.game-card-featured { border-color: rgba(255, 198, 26, .3); }
-.game-card-featured:hover { border-color: rgba(255, 198, 26, .55); }
 /* private note spans the full row under the cards */
 .private-card { grid-column: 1 / -1; }
 @media (min-width: 760px) {
