@@ -466,7 +466,7 @@
     const mailTo = (subject, body) =>
       `mailto:${encodeURIComponent(r.email).replace(/%40/g, "@")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     const sign = `Best,\n${state.user.name}\nKairos Studios\nhttps://kairosstudioss.com`;
-    const game = gameName(r);
+    const game = gameName(r).replace(/\[[^\]]*\]/g, "").replace(/\s{2,}/g, " ").trim() || "your game"; // "[😈TD!] Name" -> "Name"
     const mailActions = r.email
       ? h(
           "div",
