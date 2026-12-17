@@ -153,6 +153,7 @@ async function handleSubmit(request, env, ctx) {
 
   const gameLink = field("game_link", 300);
   const discord = field("discord", 64);
+  const email = field("email", 254);
   const role = field("role", 32);
   const goals = [...new Set(form.getAll("goal").map(String))].filter((g) => GOALS.includes(g));
   const goalOther = field("goal_other", 200);
@@ -163,6 +164,7 @@ async function handleSubmit(request, env, ctx) {
   const bad = (name) => json({ error: "invalid", field: name }, 400, cors);
   if (!placeMatch && !isShare) return bad("game_link");
   if (!discord) return bad("discord");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return bad("email");
   if (!ROLES.includes(role)) return bad("role");
   if (!goals.length) return bad("goal");
   if (goals.includes("Other") && !goalOther) return bad("goal_other");
@@ -191,14 +193,14 @@ async function handleSubmit(request, env, ctx) {
   const game = placeMatch ? await resolveGame(placeMatch[1]).catch(() => ({})) : {};
 
   await env.DB.prepare(
-    `INSERT INTO requests (id, created_at, game_link, place_id, universe_id, game_name, game_icon, discord, role, goals, goal_other, message, shots, ip_hash)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO requests (id, created_at, game_link, place_id, universe_id, game_name, game_icon, discord, email, role, goals, goal_other, message, shots, ip_hash)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(id, createdAt, gameLink, placeMatch ? placeMatch[1] : null, game.universeId || null, game.name || null, game.icon || null,
-      discord, role, JSON.stringify(goals), goalOther || null, message || null, JSON.stringify(shots), ip)
+      discord, email || null, role, JSON.stringify(goals), goalOther || null, message || null, JSON.stringify(shots), ip)
     .run();
 
-  const note = { id, gameLink, game, discord, role, goals, goalOther, message, shots: shots.length };
+  const note = { id, gameLink, game, discord, email, role, goals, goalOther, message, shots: shots.length };
   if (env.DISCORD_WEBHOOK) ctx.waitUntil(notifyDiscord(env, note).catch(() => {}));
   if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_IDS) ctx.waitUntil(notifyTelegram(env, note).catch((e) => console.error("telegram", e)));
   return json({ ok: true }, 200, cors);
@@ -252,6 +254,7 @@ async function notifyDiscord(env, r) {
     { name: "Role", value: r.role, inline: true },
     { name: "Looking for", value: goals || "–", inline: false },
   ];
+  if (r.email) fields.splice(2, 0, { name: "Email", value: r.email, inline: true });
   if (r.message) fields.push({ name: "Message", value: r.message.slice(0, 1000), inline: false });
   if (r.shots) fields.push({ name: "Screenshots", value: String(r.shots), inline: true });
   await fetch(env.DISCORD_WEBHOOK, {
@@ -281,6 +284,7 @@ async function notifyTelegram(env, r) {
     `🟡 <b>Neue Anfrage: ${esc(r.game.name || "Roblox-Spiel")}</b>`,
     "",
     `<b>Discord:</b> <code>${esc(r.discord)}</code> · ${esc(r.role)}`,
+    ...(r.email ? [`<b>E-Mail:</b> ${esc(r.email)}`] : []),
     `<b>Will:</b> ${esc(goals)}`,
   ];
   if (r.message) lines.push("", `<i>„${esc(r.message.length > 400 ? r.message.slice(0, 400) + "…" : r.message)}“</i>`);
@@ -340,7 +344,7 @@ async function handleApi(request, env, url) {
 
   if (path === "/api/requests" && method === "GET") {
     const { results } = await env.DB.prepare(
-      `SELECT id, created_at, game_link, place_id, universe_id, game_name, game_icon, discord, role, goals, goal_other,
+      `SELECT id, created_at, game_link, place_id, universe_id, game_name, game_icon, discord, email, role, goals, goal_other,
               status, updated_at, updated_by, json_array_length(shots) AS shot_count, substr(coalesce(message, ''), 1, 160) AS preview
        FROM requests ORDER BY created_at DESC LIMIT 1000`
     ).all();

@@ -26,6 +26,7 @@
     game: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="11" rx="3"/><path d="M8 11v3M6.5 12.5h3M15 12h.01M17.5 13.5h.01"/></svg>',
     inbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13h5l1 2h4l1-2h5"/></svg>',
     key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
     logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 17l5-5-5-5M21 12H9"/></svg>',
   };
 
@@ -244,7 +245,7 @@
     return state.requests.filter((r) => {
       if (state.filter !== "all" && r.status !== state.filter) return false;
       if (!q) return true;
-      return [gameName(r), r.discord, r.role, r.game_link, r.preview, r.goal_other, ...(r.goals || [])].some((v) => String(v || "").toLowerCase().includes(q));
+      return [gameName(r), r.discord, r.email, r.role, r.game_link, r.preview, r.goal_other, ...(r.goals || [])].some((v) => String(v || "").toLowerCase().includes(q));
     });
   }
 
@@ -274,7 +275,7 @@
           onclick: () => openDrawer(r.id),
         },
         h("span", { class: "cell-game" }, gameIcon(r, 42), h("span", { class: "game-text" }, h("span", { class: "game-name", text: gameName(r) }), h("span", { class: "game-sub", text: g.visits != null ? `${compact(g.visits)} visits` : r.game_link.replace(/^https?:\/\/(www\.)?/, "") }))),
-        h("span", { class: "cell-discord" }, r.discord, h("small", { text: r.role })),
+        h("span", { class: "cell-discord" }, r.discord, h("small", {}, r.role, r.email ? " · ✉ Email" : null)),
         h("span", { class: "cell-goals" }, goalChips(r.goals, r.goal_other)),
         h("span", { class: "cell-num" }, g.playing != null ? h("span", { class: "live" }, g.playing > 0 ? h("span", { class: "live-dot" }) : null, fmt(g.playing)) : "–"),
         h("span", { class: "cell-time", title: fullDate(r.created_at), text: ago(r.created_at) }),
@@ -445,20 +446,41 @@
       return h("button", { class: "shot", type: "button", title: s.name, onclick: () => openLightbox(src) }, h("img", { src, alt: s.name || "Screenshot", loading: "lazy" }));
     });
 
-    const discordCopy = h("button", {
-      class: "icon-btn",
-      type: "button",
-      title: "Copy Discord username",
-      "aria-label": "Copy Discord username",
-      onclick: async () => {
-        try {
-          await navigator.clipboard.writeText(r.discord);
-          toast("Discord username copied");
-        } catch (_) {
-          toast("Copy failed", "error");
-        }
-      },
-    }, icon("copy"));
+    const copyBtn = (value, what) =>
+      h("button", {
+        class: "icon-btn",
+        type: "button",
+        title: `Copy ${what}`,
+        "aria-label": `Copy ${what}`,
+        onclick: async () => {
+          try {
+            await navigator.clipboard.writeText(value);
+            toast(`${what[0].toUpperCase() + what.slice(1)} copied`);
+          } catch (_) {
+            toast("Copy failed", "error");
+          }
+        },
+      }, icon("copy"));
+
+    // ready-made emails: open the team member's own mail app with subject + text filled in
+    const mailTo = (subject, body) =>
+      `mailto:${encodeURIComponent(r.email).replace(/%40/g, "@")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    const sign = `Best,\n${state.user.name}\nKairos Studios\nhttps://kairosstudioss.com`;
+    const game = gameName(r);
+    const mailActions = r.email
+      ? h(
+          "div",
+          { class: "mail-actions" },
+          h("a", {
+            class: "btn btn-ghost btn-sm",
+            href: mailTo("We added you on Discord · Kairos Studios", `Hi ${r.discord},\n\nthanks for reaching out about ${game}!\n\nWe just sent you a friend request on Discord. Accept it and we'll take it from there.\n\n${sign}`),
+          }, icon("mail"), "Email: added on Discord"),
+          h("a", {
+            class: "btn btn-ghost btn-sm",
+            href: mailTo(`About ${game} · Kairos Studios`, `Hi ${r.discord},\n\nthanks for sending us ${game}. We took a look and we'd like to help you get more out of it.\n\nWhen would be a good time to talk? Just reply to this email and we'll set up a quick call on Discord.\n\n${sign}`),
+          }, icon("mail"), "Email: we want to help")
+        )
+      : null;
 
     const del = h("button", {
       class: "btn btn-ghost btn-sm btn-danger",
@@ -513,12 +535,15 @@
             "dl",
             { class: "kv" },
             h("dt", { text: "Discord" }),
-            h("dd", {}, h("span", { class: "copy-row" }, h("span", { class: "mono", text: r.discord }), discordCopy)),
+            h("dd", {}, h("span", { class: "copy-row" }, h("span", { class: "mono", text: r.discord }), copyBtn(r.discord, "Discord username"))),
+            r.email ? h("dt", { text: "Email" }) : null,
+            r.email ? h("dd", {}, h("span", { class: "copy-row" }, h("span", { class: "mono", text: r.email }), copyBtn(r.email, "email address"))) : null,
             h("dt", { text: "Role" }),
             h("dd", { text: r.role }),
             h("dt", { text: "Received" }),
             h("dd", { text: fullDate(r.created_at) })
-          )
+          ),
+          mailActions
         ),
         h(
           "section",

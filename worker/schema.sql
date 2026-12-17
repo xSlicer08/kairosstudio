@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS requests (
   game_name TEXT,
   game_icon TEXT,
   discord TEXT NOT NULL,
+  email TEXT,
   role TEXT NOT NULL,
   goals TEXT NOT NULL DEFAULT '[]',
   goal_other TEXT,

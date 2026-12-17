@@ -222,6 +222,8 @@ textarea.input { resize: vertical; min-height: 6.5rem; line-height: 1.5; }
 .copy-row { display: flex; align-items: center; gap: .5rem; min-width: 0; }
 .copy-row .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; }
 .goal-other { margin-top: .6rem; }
+.mail-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.copy-row .mono { font-size: .95rem; }
 .message { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .95rem; line-height: 1.6; }
 .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
 .shot { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 10px; border: 1px solid var(--line-2); background: var(--ink-2); }

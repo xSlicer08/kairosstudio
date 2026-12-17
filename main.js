@@ -329,6 +329,14 @@
       game.focus();
       return;
     }
+    const email = form.elements.email;
+    email.value = email.value.trim();
+    if (email.value && !email.checkValidity()) {
+      email.classList.add("is-invalid");
+      showError("Please check your email address, or leave it empty.");
+      email.focus();
+      return;
+    }
 
     const showSuccess = (preview) => {
       form.hidden = true;

@@ -131,6 +131,7 @@ def setup():
     for stmt in [s.strip() for s in sql.split(";") if s.strip()]:
         d1(cfg, stmt)
     print("schema applied")
+    migrate(cfg)
     upload(cfg)
     existing = cf("GET", f"/accounts/{acc}/workers/scripts/{cfg['script']}/secrets") or []
     if not any(s.get("name") == "SESSION_SECRET" for s in existing):
@@ -144,6 +145,23 @@ def setup():
         print("workers.dev route disabled")
     except SystemExit as e:
         print(f"(could not change workers.dev route: {e})")
+
+
+# columns added after the first release; each runs once, "duplicate column" means it's already there
+MIGRATIONS = [
+    "ALTER TABLE requests ADD COLUMN email TEXT",
+]
+
+
+def migrate(cfg=None):
+    cfg = cfg or load_config()
+    for sql in MIGRATIONS:
+        try:
+            d1(cfg, sql)
+            print(f"migrated: {sql}")
+        except SystemExit as e:
+            if "duplicate column" not in str(e):
+                raise
 
 
 def adduser(username, display):
@@ -215,6 +233,7 @@ if __name__ == "__main__":
     elif cmd == "telegram":
         telegram()
     elif cmd == "deploy":
+        migrate()
         upload(load_config())
     else:
         print(__doc__)
