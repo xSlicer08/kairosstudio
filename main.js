@@ -31,6 +31,7 @@
     "10769759995": 3, // Cut The Grass
     "10769726836": 3, // +1 Inch Punch
     "10780607202": 3, // Snipe for Anime
+    "10786738800": 3, // +1 Human Evolution
   };
   const PORTFOLIO = Object.keys(GAMES);
   const mosaic = document.querySelector("[data-mosaic]");

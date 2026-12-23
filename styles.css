@@ -384,6 +384,15 @@ a { color: inherit; text-decoration: none; }
 .game-title { font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; letter-spacing: -0.02em; line-height: 1.1; }
 /* portfolio grid: 2 columns on tablets, 3 on desktop */
 @media (min-width: 1100px) { .game-grid-6 { grid-template-columns: repeat(3, 1fr); } }
+/* if the last row has free cells, the private note fills them instead of
+   taking a row of its own (a single free cell gets the stacked layout) */
+@media (min-width: 640px) and (max-width: 1099px) {
+  .game-grid .private-card:nth-child(even) { grid-column: auto; display: flex; align-items: flex-start; }
+}
+@media (min-width: 1100px) {
+  .game-grid-6 .private-card:nth-child(3n+2) { grid-column: span 2; align-content: center; }
+  .game-grid-6 .private-card:nth-child(3n) { grid-column: auto; display: flex; align-items: flex-start; }
+}
 .game-card .badge { background: rgba(6, 10, 22, .82); }
 .badge-right { left: auto; right: .9rem; }
 .game-card .badge-new { background: var(--grad-gold); }
